@@ -16,6 +16,15 @@
 > Looking for the **Unitree Go2 / R1 EDU JetPack**? Then use the
 > **[`go2-r1` branch](https://github.com/legion1581/unitree-jetpack/tree/go2-r1)**.
 
+> [!NOTE]
+> **Vesoma fork (`vesoma` branch)** of [legion1581/unitree-jetpack](https://github.com/legion1581/unitree-jetpack) `g1`.
+> Changes on top of upstream, all verified flashing JetPack 7.2.2 from an Ubuntu 26.04 host:
+> - **Newer hosts:** `25-recovery-no-dsa-hostkey.sh` (OpenSSH 10 has no DSA keys, which broke
+>   the recovery image build), and `qemu-user-binfmt` + a `qemu-aarch64-static` alias where
+>   `qemu-user-static` is only a virtual package (Ubuntu 25.04+).
+> - **No OTA uploader:** `73-rootfs-ota-uploader.sh` is disabled (`.disabled`), so the image has
+>   no unauthenticated root web service on port 8888.
+
 One script to **build, back up, restore, and flash** a custom NVIDIA **JetPack** image for
 the **Unitree G1 custom carrier** (Jetson Orin NX).
 
@@ -104,6 +113,10 @@ uploader on **port 8888** out of the box. To finish setup — install the patch 
 modules and bring up the **camera stream** — browse to `http://192.168.123.164:8888/` and
 follow **[docs/unitree-stack.md](docs/unitree-stack.md)**. The module `.upk` packages are
 **[available here](https://disk.yandex.com/d/hDJ2DQMlDnoB2g)**.
+
+> **Vesoma fork:** the port 8888 uploader is not installed. To use it, rename
+> `versions/<ver>/patches/73-rootfs-ota-uploader.sh.disabled` back to `.sh` and re-flash.
+> `ota_pipe_cli` on the board still installs `.upk` packages from the command line.
 
 ## Recovery mode (RCM)
 
