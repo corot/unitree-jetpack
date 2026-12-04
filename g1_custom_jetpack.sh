@@ -150,6 +150,7 @@ need() { command -v "$1" >/dev/null || die "missing tool: $1"; }
 # the board is put to work, not minutes into a flash or backup.
 host_prereqs() {
     local t missing=""
+    qemu_static_alias
     for t in abootimg xmlstarlet exportfs qemu-aarch64-static; do
         command -v "$t" >/dev/null 2>&1 || [ -x "/usr/sbin/$t" ] || missing="$missing $t"
     done
@@ -157,13 +158,38 @@ host_prereqs() {
     local pre="$LFT/tools/l4t_flash_prerequisites.sh"
     [ -f "$pre" ] || die "missing host tools:$missing — install them: sudo apt-get install -y abootimg xmlstarlet nfs-kernel-server qemu-user-static"
     log "missing host tools:$missing — installing NVIDIA's host prerequisites for L4T $L4T_VER"
-    ( cd "$LFT" && $SUDO bash ./tools/l4t_flash_prerequisites.sh ) || \
+    # Ubuntu 25.04+ (QEMU >= 9.1) folded qemu-user-static into qemu-user, leaving
+    # `qemu-user-static` a purely virtual package that NVIDIA's apt-get line can't install.
+    # Run a copy of NVIDIA's script that asks for qemu-user-binfmt (its real provider) instead.
+    local pre_run="$pre"
+    if ! apt-cache show qemu-user-static 2>/dev/null | grep -q '^Version:'; then
+        pre_run="$(mktemp)"
+        sed 's/\bqemu-user-static\b/qemu-user-binfmt/g' "$pre" > "$pre_run"
+        log "qemu-user-static is virtual on this host — installing qemu-user-binfmt instead"
+    fi
+    ( cd "$LFT" && $SUDO bash "$pre_run" ) || \
         die "host prerequisites install failed — run it manually: cd $LFT && sudo ./tools/l4t_flash_prerequisites.sh"
+    [ "$pre_run" = "$pre" ] || rm -f "$pre_run"
+    # NVIDIA's R36+ list doesn't include abootimg, but this script checks for it.
+    command -v abootimg >/dev/null 2>&1 || $SUDO apt-get install -y abootimg || die "abootimg install failed"
+    qemu_static_alias
     for t in $missing; do
         command -v "$t" >/dev/null 2>&1 || [ -x "/usr/sbin/$t" ] || die "still missing after prerequisites install: $t"
     done
     ok "host prerequisites installed"
 }
+
+# On Ubuntu 25.04+ qemu-user ships a *static* /usr/bin/qemu-aarch64 but no
+# qemu-aarch64-static, the name NVIDIA's nv_qemu_setup_helper.sh and in_image look for
+# (NVIDIA searches /usr/bin only). Alias it when the static binary is there.
+qemu_static_alias() {
+    command -v qemu-aarch64-static >/dev/null 2>&1 && return 0
+    local q; q="$(command -v qemu-aarch64 2>/dev/null)" || return 0
+    ldd "$q" 2>&1 | grep -qE 'statically linked|not a dynamic executable' || return 0
+    log "linking /usr/bin/qemu-aarch64-static -> $q (static qemu-user, new package layout)"
+    $SUDO ln -sf "$q" /usr/bin/qemu-aarch64-static
+}
+
 confirm() {
     $YES && return 0
     printf '\033[33m%s\033[0m\n' "$1"
