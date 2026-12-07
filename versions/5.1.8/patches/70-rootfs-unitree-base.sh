@@ -35,7 +35,9 @@ else
 
     log "installing Unitree base into rootfs (/unitree + init.d)"
     $SUDO cp -a "$_src/unitree" "$_rfs/unitree"
-    $SUDO cp -a "$_src/etc/init.d/." "$_rfs/etc/init.d/"
+    # install the scripts, not cp -a of the folder: that would give /etc/init.d itself the
+    # unzipped folder's owner (the build user) and 775 mode.
+    $SUDO install -m0755 -o root -g root "$_src"/etc/init.d/* "$_rfs/etc/init.d/"
     $SUDO chown -R root:root "$_rfs/unitree" "$_rfs/etc/init.d/master_service" "$_rfs/etc/init.d/ota_pipe"
 
     # executables the vendor install relies on (cp -a preserves modes, but be explicit)
