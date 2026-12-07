@@ -16,8 +16,6 @@ _rfs="$LFT/rootfs"
 if [ -n "$(find "$VDIR/modules" -name '*.ko' 2>/dev/null | head -1)" ]; then
     log "installing RTL8852BU WiFi/BT (modules + firmware + overlay)"
     $SUDO mkdir -p "$_rfs/lib/modules/$KVER/updates"
-    # cp -r without preserving: cp -a would copy the clone's uid-1000 owner and 775 mode onto
-    # updates/ and the .ko files (and, below, onto /etc itself and its subdirectories).
     $SUDO cp -r --no-preserve=all "$VDIR/modules/." "$_rfs/lib/modules/$KVER/updates/"
     $SUDO mkdir -p "$_rfs/lib/firmware"
     $SUDO cp -f "$VDIR"/firmware/* "$_rfs/lib/firmware/"
